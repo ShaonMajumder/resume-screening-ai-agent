@@ -33,6 +33,29 @@ The workflow is intentionally simple with only two primary inputs:
 1. Launch the local single-slot LLM server on `127.0.0.1:8080` (`-t 4 -c 4096`).
 2. Start the web app on `127.0.0.1:8000` (`uvicorn app:app --host 127.0.0.1 --port 8000`), enter a JD, upload resumes, and inspect live results or export `resume_shortlist.csv`.
 
+### Project Layout
+
+```text
+resume-rank-ai-agent/
+├── .venv/               # Local Python virtual environment
+├── logs/                # Timestamped batch run directories & stream artifacts
+├── sample-inputs/       # Sample JD and resume test files
+├── static/              # Frontend assets (served at / and /static)
+├── .env                 # Local runtime environment overrides
+├── .env.example         # Template of environment variables
+├── .gitignore           # Git ignore rules
+├── .talismanrc          # Talisman secret-scan ignore/checksum config
+├── app.py               # FastAPI gateway, prefetch pool, slot lock & NDJSON stream
+├── clean.py             # HTML, PDF, TXT, and MD text extraction & normalization
+├── context_selector.py  # Resume block segmentation & budget-capped context slicing
+├── README.md            # Project documentation
+├── requirements.txt     # Python dependencies
+├── rubric_scorer.py     # Deterministic overlap, prompt builder, parser & grounding audit
+├── run_logger.py        # Per-run log writer (JD, uploads, NDJSON, evaluations, shortlist)
+├── start-ui.bat         # Windows launcher for .venv setup and uvicorn on :8000
+└── start_llm.bat        # Windows launcher for local LLM server on 127.0.0.1:8080
+```
+
 ---
 
 ## 2. Architecture & Distinguishable Layers (Short & Clear)
@@ -62,8 +85,8 @@ The system uses a **Hybrid Non-Blocking Prefetch + Single-Slot LLM Queue** archi
                    v                                        v
 +--------------------------------------+    +---------------------------------+
 | LAYER 3: Non-Blocking Prefetch Layer |    | LAYER 4: Single-Slot LLM Layer  |
-|  - Extracts PDF/HTML/TXT/MD text     |    |  - Waits for candidate prep     |
-|  - Splits role/date/section blocks   |    |  - Acquires exclusive slot lock |
+|  - Extracts resume text              |    |  - Waits for candidate prep     |
+|  - Splits section blocks             |    |  - Acquires exclusive slot lock |
 |  - Computes deterministic JD match   |    |  - Streams tokens & parses JSON |
 |  - Slices budget-capped prompt text  |    |    sections incrementally       |
 +------------------+-------------------+    +----------------+----------------+
@@ -201,3 +224,13 @@ The codebase was built and optimized across three stages:
 * **Changes & Optimizations:**
   * Separated non-LLM preparation from LLM inference so `_prefetch_executor` (`PREFETCH_WORKERS`, default `3`) and `_watch_prefetch` parse, block-split, score deterministically, and build prompts for upcoming resumes ahead of time while `_llm_pipeline_worker` waits on `prep_ready_events[cid]` and acquires `_slot_lock` (`slot_capacity: 1`) for one LLM stream at a time.
   * Added `Pre-Scored & Ready` KPI tracking, a live pipeline status banner (`pipelineLiveText`), active-slot badges (`● Active in LLM` / `● Streaming LLM`), and a `Follow Active Candidate` toggle (`followActiveCandidate`) in `index_4.html`.
+
+---
+
+## Recruiter Snapshot
+
+Built by **Shaon Majumder** — Senior Software Engineer & System Architect (8.8+ years industrial software experience, 5 years robotics startup founder) with hands-on delivery across high-scale and regulated domains:
+- **Bangladesh Government — Gazipur City Corporation** (via Spectrum IT Solutions): Led e-revenue architectural refactoring, on-site forward-deployed stakeholder alignment, and large-scale municipal tax record digitization across 10 zones.
+- **Clarioscope AI** (US-based medical AI company): Led HIPAA-compliant AI diagnostics architecture, SMART on FHIR EHR integrations, an in-house MCP server, and rapid AI agent/MVP delivery.
+- **Telenor Myanmar** (Telecom giant): Worked on high-traffic platforms (200M+ user scale), fintech/wallet/voucher flows, authentication/session security, and latency/reliability optimizations.
+- **Illiyen & Rokomari** (Leading commerce/enterprise platforms): Built production workflows and 2D matrix media tooling for large-scale garment operations at **Illiyen**, and automated data pipelines/scraping workflows at **Rokomari**.
