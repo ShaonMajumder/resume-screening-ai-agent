@@ -1,7 +1,7 @@
 @echo off
 setlocal
 
-set "PROJECT_DIR=E:\localAI\agents\resume-rank-ai-agent"
+set "PROJECT_DIR=E:\localAI\agents\resume-screening-ai-agent"
 set "LLM_DIR=E:\localAI\llm"
 set "LLAMAFILE=llamafile-0.10.5.exe"
 set "MODEL_FILE=Qwen3.5-2B-Q4_K_M.gguf"

@@ -1,6 +1,10 @@
-# 🎯 resume-rank-ai-agent
+# 🎯 resume-screening-ai-agent
 
 An autonomous AI recruitment screening agent that parses, evaluates, scores, and ranks batches of resumes against a Job Description (JD) to generate an explainable interview shortlist.
+
+[![Watch Demo & Architecture Walkthrough](https://img.youtube.com/vi/heZ_aJRWCuQ/hqdefault.jpg)](https://www.youtube.com/watch?v=heZ_aJRWCuQ&feature=youtu.be)
+
+📺 **Demo & Architecture Walkthrough:** [Watch on YouTube](https://www.youtube.com/watch?v=heZ_aJRWCuQ&feature=youtu.be)
 
 ---
 
@@ -36,7 +40,7 @@ The workflow is intentionally simple with only two primary inputs:
 ### Project Layout
 
 ```text
-resume-rank-ai-agent/
+resume-screening-ai-agent/
 ├── .venv/               # Local Python virtual environment
 ├── logs/                # Timestamped batch run directories & stream artifacts
 ├── sample-inputs/       # Sample JD and resume test files
