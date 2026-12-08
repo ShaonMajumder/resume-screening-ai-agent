@@ -1,0 +1,12 @@
+fileignoreconfig:
+- filename: .env.example
+  checksum: e7cbcc6b0df4dba3bd66fea41f1e4abc0548a937420c68ceaf92ec9c4d00cf6f
+- filename: rubric_scorer.py
+  checksum: c225099a6b83c074721228b209d19f930b36dc813da87a1a4eb8f50926eda65c
+- filename: context_selector.py
+  checksum: 341b867001fab1de9b9b0fa8816c9e5a69d46b2aa0535646974fd5113964c70c
+- filename: README.md
+  checksum: 74b0373660d003a17c7a6efb6bfce6c109ba8e8f4692d885fac4d7910447c67f
+- filename: app.py
+  checksum: e8288a0fd37b6992415645cc6506dc3527cc1b6551b49dbfbbb0545e8438a86b
+version: "1.0"

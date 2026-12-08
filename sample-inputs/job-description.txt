@@ -1,0 +1,20 @@
+Role: Senior Python & Applied AI Backend Engineer
+
+About the Role:
+We are looking for a Senior Python & Applied AI Backend Engineer with at least 3 years of hands-on software engineering experience to build fast, reliable backend APIs and AI-assisted evaluation workflows.
+
+Must-Have Requirements:
+- At least 3 years of professional software engineering experience.
+- Strong proficiency in Python and FastAPI (or modern async Python web frameworks).
+- Experience with relational databases (such as PostgreSQL) and SQL.
+- Familiarity with Docker and Git-based workflows.
+
+Preferred / Nice-to-Have Skills:
+- Experience with LLM workflows, RAG pipelines, structured outputs, rubric-based evaluation, or evidence grounding.
+- Experience with streaming APIs (such as SSE or NDJSON), caching (e.g., Redis), or automated testing (e.g., Pytest).
+- Ability to optimize latency and write clean, maintainable backend code.
+
+Responsibilities:
+- Design and maintain FastAPI backend services and data pipelines.
+- Integrate structured evaluation, validation, and observability into AI-assisted workflows.
+- Partner with product and engineering teammates to ship reliable, well-tested features.

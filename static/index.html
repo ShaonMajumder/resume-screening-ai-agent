@@ -1,0 +1,1063 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <link rel="icon" type="image/svg+xml" href="data:image/svg+xml,%3Csvg xmlns=%27http://www.w3.org/2000/svg%27 viewBox=%270 0 16 16%27%3E%3Ccircle cx=%278%27 cy=%278%27 r=%277%27 fill=%27%2338bdf8%27/%3E%3C/svg%3E" />
+  <title>resume-rank-ai-agent — Non-Blocking Prefetch &amp; Staged Screening</title>
+  <style>
+    :root {
+      --bg: #0b0e14;
+      --panel: #121722;
+      --panel-2: #182030;
+      --text: #eef2f7;
+      --muted: #94a3b8;
+      --line: rgba(148, 163, 184, 0.16);
+      --accent: #38bdf8;
+      --ok: #22c55e;
+      --warn: #f59e0b;
+      --bad: #ef4444;
+    }
+
+    * { box-sizing: border-box; }
+
+    body {
+      margin: 0;
+      background: var(--bg);
+      color: var(--text);
+      font-family: Inter, -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
+      line-height: 1.45;
+    }
+
+    .hidden { display: none !important; }
+
+    .topbar {
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      justify-content: space-between;
+      gap: 12px;
+      padding: 14px 24px;
+      border-bottom: 1px solid var(--line);
+      background: #0e131c;
+    }
+
+    .brand {
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      gap: 10px;
+      font-weight: 600;
+      font-size: 16px;
+    }
+
+    .badge {
+      font-size: 12px;
+      padding: 3px 9px;
+      border-radius: 999px;
+      background: rgba(56, 189, 248, 0.14);
+      color: var(--accent);
+      border: 1px solid rgba(56, 189, 248, 0.3);
+    }
+
+    .status-strip {
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      gap: 8px;
+      font-size: 12px;
+    }
+
+    .status-chip {
+      display: inline-flex;
+      align-items: center;
+      gap: 6px;
+      padding: 3px 9px;
+      border-radius: 999px;
+      border: 1px solid var(--line);
+      background: var(--panel-2);
+      font-weight: 600;
+    }
+
+    .dot {
+      width: 7px;
+      height: 7px;
+      border-radius: 50%;
+      background: var(--muted);
+    }
+
+    .chip-live .dot { background: var(--ok); box-shadow: 0 0 7px var(--ok); }
+    .chip-live { border-color: rgba(34, 197, 94, 0.35); color: #86efac; }
+
+    .chip-engaged .dot { background: var(--warn); box-shadow: 0 0 7px var(--warn); }
+    .chip-engaged { border-color: rgba(245, 158, 11, 0.4); color: #fcd34d; }
+
+    .chip-free .dot { background: var(--accent); }
+    .chip-free { border-color: rgba(56, 189, 248, 0.35); color: #7dd3fc; }
+
+    .chip-off .dot { background: var(--bad); box-shadow: 0 0 7px var(--bad); }
+    .chip-off { border-color: rgba(239, 68, 68, 0.4); color: #fca5a5; }
+
+    .actions { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; }
+
+    button, input, textarea {
+      font-family: inherit;
+      color: var(--text);
+      background: var(--panel-2);
+      border: 1px solid var(--line);
+      border-radius: 8px;
+      padding: 8px 12px;
+      font-size: 13px;
+    }
+
+    button { cursor: pointer; font-weight: 500; }
+    button.primary { background: var(--accent); color: #06131c; border: none; font-weight: 600; }
+    button.ghost { background: transparent; color: var(--muted); }
+    button:disabled { opacity: 0.45; cursor: not-allowed; }
+
+    .container {
+      max-width: 1280px;
+      margin: 0 auto;
+      padding: 24px 24px 48px;
+      display: grid;
+      gap: 18px;
+    }
+
+    .card {
+      background: var(--panel);
+      border: 1px solid var(--line);
+      border-radius: 12px;
+      padding: 18px 20px;
+    }
+
+    .stage-label {
+      font-size: 11.5px;
+      text-transform: uppercase;
+      letter-spacing: 0.06em;
+      color: var(--accent);
+      font-weight: 600;
+      margin-bottom: 6px;
+    }
+
+    .stage-title {
+      margin: 0 0 6px;
+      font-size: 17px;
+      font-weight: 600;
+    }
+
+    .muted { color: var(--muted); font-size: 12.5px; }
+
+    textarea {
+      width: 100%;
+      min-height: 170px;
+      resize: vertical;
+      margin-top: 10px;
+      line-height: 1.5;
+    }
+
+    .row-actions {
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      justify-content: space-between;
+      gap: 12px;
+      margin-top: 12px;
+    }
+
+    .jd-compact {
+      display: flex;
+      flex-wrap: wrap;
+      align-items: flex-start;
+      justify-content: space-between;
+      gap: 14px;
+    }
+
+    .jd-preview {
+      margin-top: 6px;
+      font-size: 13px;
+      color: var(--text);
+      white-space: pre-line;
+      max-height: 96px;
+      overflow-y: auto;
+      background: var(--panel-2);
+      border: 1px solid var(--line);
+      border-radius: 8px;
+      padding: 10px 12px;
+    }
+
+    .dropzone {
+      border: 1px dashed rgba(148, 163, 184, 0.35);
+      border-radius: 10px;
+      padding: 18px;
+      background: var(--panel-2);
+      text-align: center;
+      margin-top: 10px;
+    }
+
+    .kpi-grid {
+      display: grid;
+      grid-template-columns: repeat(auto-fit, minmax(160px, 1fr));
+      gap: 12px;
+    }
+
+    .kpi {
+      background: var(--panel);
+      border: 1px solid var(--line);
+      border-radius: 10px;
+      padding: 12px 14px;
+    }
+
+    .kpi-label { font-size: 12px; color: var(--muted); }
+    .kpi-value { font-size: 20px; font-weight: 700; margin-top: 4px; }
+
+    .pipeline-banner {
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      justify-content: space-between;
+      gap: 10px;
+      background: var(--panel-2);
+      border: 1px solid var(--line);
+      border-radius: 10px;
+      padding: 10px 14px;
+      font-size: 12.5px;
+    }
+
+    table { width: 100%; border-collapse: collapse; font-size: 13px; }
+    th, td { text-align: left; padding: 10px 8px; border-bottom: 1px solid var(--line); vertical-align: top; }
+    th { color: var(--muted); font-size: 12px; }
+
+    tr.row-item { cursor: pointer; }
+    tr.row-item:hover, tr.row-item.active { background: rgba(56, 189, 248, 0.08); }
+
+    .pill {
+      display: inline-block;
+      padding: 2px 8px;
+      border-radius: 999px;
+      font-size: 11.5px;
+      font-weight: 600;
+    }
+    .pill-ok { background: rgba(34, 197, 94, 0.15); color: #86efac; }
+    .pill-run { background: rgba(56, 189, 248, 0.15); color: #7dd3fc; }
+    .pill-slot { background: rgba(245, 158, 11, 0.16); color: #fcd34d; }
+    .pill-err { background: rgba(239, 68, 68, 0.15); color: #fca5a5; }
+    .pill-wait { background: rgba(148, 163, 184, 0.14); color: var(--muted); }
+
+    .sub-status {
+      font-size: 11.5px;
+      color: var(--muted);
+      margin-top: 3px;
+    }
+
+    .live-badge {
+      display: inline-flex;
+      align-items: center;
+      gap: 6px;
+      font-size: 11px;
+      color: #fcd34d;
+      background: rgba(245, 158, 11, 0.12);
+      border: 1px solid rgba(245, 158, 11, 0.3);
+      border-radius: 999px;
+      padding: 2px 8px;
+      font-weight: 600;
+    }
+
+    .live-box {
+      background: var(--panel-2);
+      border: 1px solid var(--line);
+      border-radius: 10px;
+      padding: 12px;
+      font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+      font-size: 12px;
+      max-height: 240px;
+      overflow-y: auto;
+      white-space: pre-wrap;
+      margin-top: 8px;
+    }
+
+    .detail-grid {
+      display: grid;
+      grid-template-columns: repeat(auto-fit, minmax(260px, 1fr));
+      gap: 14px;
+      margin-top: 10px;
+    }
+
+    .subbox {
+      background: var(--panel-2);
+      border: 1px solid var(--line);
+      border-radius: 10px;
+      padding: 12px;
+      font-size: 13px;
+    }
+    .subbox h3 { margin: 0 0 8px; font-size: 13px; color: var(--accent); }
+    a.dl { color: var(--accent); text-decoration: none; font-weight: 500; }
+
+    .follow-btn {
+      font-size: 11.5px;
+      padding: 4px 9px;
+      border-radius: 6px;
+    }
+  </style>
+</head>
+<body>
+  <header class="topbar">
+    <div class="brand">
+      <span>🎯 resume-rank-ai-agent</span>
+      <span class="badge">Non-Blocking Prefetch</span>
+      <div class="status-strip">
+        <span id="llmChip" class="status-chip chip-off"><span class="dot"></span>LLM: Checking...</span>
+        <span id="slotChip" class="status-chip chip-free"><span class="dot"></span>Slot (1): Unknown</span>
+      </div>
+    </div>
+    <div class="actions">
+      <button type="button" id="refreshLlmBtn" class="ghost">Check LLM</button>
+      <button type="button" id="resetFlowBtn" class="ghost">New Run</button>
+      <button type="button" id="exportCsvBtn" class="hidden" disabled>Export CSV</button>
+    </div>
+  </header>
+
+  <main class="container">
+    <!-- STAGE 1A: Focused JD Editor -->
+    <section id="jdEditorStage" class="card">
+      <div class="stage-label">Stage 1 · Job Description</div>
+      <h1 class="stage-title">Paste or Enter the Job Description</h1>
+      <div class="muted">Confirm the JD first to reveal the batch resume uploader.</div>
+
+      <textarea id="jdInput" placeholder="Paste the target Job Description here..."></textarea>
+
+      <div class="row-actions">
+        <span id="jdStatsHint" class="muted">0 characters</span>
+        <button type="button" id="confirmJdBtn" class="primary" disabled>Save JD &amp; Continue to Batch Upload</button>
+      </div>
+    </section>
+
+    <!-- STAGE 1B: Compact Confirmed JD Summary -->
+    <section id="jdSummaryStage" class="card hidden">
+      <div class="jd-compact">
+        <div style="flex:1; min-width:260px;">
+          <div class="stage-label">Job Description Saved</div>
+          <div id="jdSummaryMeta" class="muted"></div>
+          <div id="jdSummaryPreview" class="jd-preview"></div>
+        </div>
+        <div class="actions">
+          <button type="button" id="editJdBtn" class="ghost">Edit JD</button>
+        </div>
+      </div>
+    </section>
+
+    <!-- STAGE 2: Batch Resume Uploader -->
+    <section id="uploadStage" class="card hidden">
+      <div class="stage-label">Stage 2 · Batch Resume Upload</div>
+      <h2 class="stage-title">Select or Drop Resumes (.pdf, .html, .htm, .txt, .md)</h2>
+      <div class="muted">Upcoming resumes parse, split into blocks, score deterministically, and build prompts in the background while the single LLM slot evaluates the active candidate.</div>
+
+      <div id="dropzone" class="dropzone">
+        <input id="resumeFiles" type="file" accept=".pdf,.html,.htm,.txt,.md" multiple />
+        <div id="fileListHint" class="muted" style="margin-top:8px;">No resume files selected yet.</div>
+      </div>
+
+      <div class="row-actions">
+        <div style="display:flex; align-items:center; gap:10px;">
+          <label for="cutoffInput" class="muted">Cutoff:</label>
+          <input id="cutoffInput" type="number" min="0" max="100" step="1" value="72" style="width:76px;" />
+        </div>
+        <button type="button" id="startScreenBtn" class="primary" disabled>Start Screening Batch</button>
+      </div>
+    </section>
+
+    <!-- STAGE 3: Progressive Piece-by-Piece Stream & Shortlist -->
+    <section id="streamStage" class="hidden" style="display:grid; gap:16px;">
+      <div class="kpi-grid">
+        <div class="kpi"><div class="kpi-label">LLM Completed</div><div class="kpi-value" id="kpiCount">0 / 0</div></div>
+        <div class="kpi"><div class="kpi-label">Pre-Scored &amp; Ready</div><div class="kpi-value" id="kpiPrefetched" style="color:var(--accent);">0 / 0</div></div>
+        <div class="kpi"><div class="kpi-label">Shortlisted</div><div class="kpi-value" id="kpiShortlisted" style="color:var(--ok);">0</div></div>
+        <div class="kpi"><div class="kpi-label">Run ID</div><div class="kpi-value" id="kpiRunId" style="font-size:13px;">—</div></div>
+      </div>
+
+      <div class="pipeline-banner">
+        <div id="pipelineLiveText"><strong>Background Prefetch:</strong> Idle · <strong>LLM Slot (1):</strong> Free</div>
+        <div style="display:flex; align-items:center; gap:10px;">
+          <button type="button" id="followActiveBtn" class="primary follow-btn">Follow Active Candidate: ON</button>
+          <span class="muted" id="kpiPhase">Idle</span>
+        </div>
+      </div>
+
+      <div class="card">
+        <h2 style="margin:0 0 10px; font-size:15px;">Live Ranked Shortlist (Background Pre-Scored + LLM Ranked)</h2>
+        <div style="overflow-x:auto;">
+          <table>
+            <thead>
+              <tr>
+                <th>Rank</th>
+                <th>Candidate</th>
+                <th>Pipeline Stage &amp; Slot Feel</th>
+                <th>Det.</th>
+                <th>Final</th>
+                <th>Shortlist</th>
+                <th>Resume</th>
+              </tr>
+            </thead>
+            <tbody id="rowsBody"></tbody>
+          </table>
+        </div>
+      </div>
+
+      <!-- STAGE 4: On-Demand Candidate Inspector -->
+      <div id="inspectorCard" class="card hidden">
+        <div style="display:flex; flex-wrap:wrap; justify-content:space-between; align-items:center; gap:8px;">
+          <div style="display:flex; flex-wrap:wrap; align-items:center; gap:8px;">
+            <h2 style="margin:0; font-size:15px;" id="inspectorTitle">Candidate Inspector</h2>
+            <span id="inspectorLiveBadge" class="live-badge hidden">● Streaming LLM</span>
+          </div>
+          <span class="muted" id="inspectorMeta"></span>
+        </div>
+
+        <div class="detail-grid">
+          <div class="subbox">
+            <h3>Live Stream &amp; Summary</h3>
+            <div id="summaryText" class="muted">Waiting...</div>
+            <div id="liveStreamBox" class="live-box"></div>
+          </div>
+          <div class="subbox">
+            <h3>Rubric Scores, Strengths &amp; Gaps</h3>
+            <div id="rubricBox" class="muted">Pending...</div>
+          </div>
+          <div class="subbox">
+            <h3>Evidence, Interview Questions &amp; Audit</h3>
+            <div id="auditBox" class="muted">Pending...</div>
+          </div>
+        </div>
+      </div>
+    </section>
+  </main>
+
+  <script>
+    const jdEditorStage = document.getElementById("jdEditorStage");
+    const jdSummaryStage = document.getElementById("jdSummaryStage");
+    const uploadStage = document.getElementById("uploadStage");
+    const streamStage = document.getElementById("streamStage");
+    const inspectorCard = document.getElementById("inspectorCard");
+
+    const jdInput = document.getElementById("jdInput");
+    const jdStatsHint = document.getElementById("jdStatsHint");
+    const confirmJdBtn = document.getElementById("confirmJdBtn");
+    const editJdBtn = document.getElementById("editJdBtn");
+    const jdSummaryMeta = document.getElementById("jdSummaryMeta");
+    const jdSummaryPreview = document.getElementById("jdSummaryPreview");
+
+    const dropzone = document.getElementById("dropzone");
+    const resumeFiles = document.getElementById("resumeFiles");
+    const fileListHint = document.getElementById("fileListHint");
+    const cutoffInput = document.getElementById("cutoffInput");
+    const startScreenBtn = document.getElementById("startScreenBtn");
+
+    const refreshLlmBtn = document.getElementById("refreshLlmBtn");
+    const resetFlowBtn = document.getElementById("resetFlowBtn");
+    const exportCsvBtn = document.getElementById("exportCsvBtn");
+    const followActiveBtn = document.getElementById("followActiveBtn");
+    const llmChip = document.getElementById("llmChip");
+    const slotChip = document.getElementById("slotChip");
+
+    const kpiPhase = document.getElementById("kpiPhase");
+    const kpiCount = document.getElementById("kpiCount");
+    const kpiPrefetched = document.getElementById("kpiPrefetched");
+    const kpiShortlisted = document.getElementById("kpiShortlisted");
+    const kpiRunId = document.getElementById("kpiRunId");
+    const pipelineLiveText = document.getElementById("pipelineLiveText");
+    const rowsBody = document.getElementById("rowsBody");
+
+    const inspectorTitle = document.getElementById("inspectorTitle");
+    const inspectorLiveBadge = document.getElementById("inspectorLiveBadge");
+    const inspectorMeta = document.getElementById("inspectorMeta");
+    const summaryText = document.getElementById("summaryText");
+    const liveStreamBox = document.getElementById("liveStreamBox");
+    const rubricBox = document.getElementById("rubricBox");
+    const auditBox = document.getElementById("auditBox");
+
+    let confirmedJd = "";
+    let selectedFiles = [];
+    let candidatesMap = new Map();
+    let activeCandidateId = null;
+    let followActiveCandidate = true;
+    let totalExpected = 0;
+    let completedCount = 0;
+    let prefetchedCount = 0;
+    let activeSlotCandidateId = null;
+    let latestLeaderboard = [];
+
+    function syncFollowButton() {
+      followActiveBtn.textContent = `Follow Active Candidate: ${followActiveCandidate ? "ON" : "OFF"}`;
+      followActiveBtn.className = followActiveCandidate ? "primary follow-btn" : "ghost follow-btn";
+    }
+
+    followActiveBtn.addEventListener("click", () => {
+      followActiveCandidate = !followActiveCandidate;
+      syncFollowButton();
+      if (followActiveCandidate && activeSlotCandidateId) {
+        activeCandidateId = activeSlotCandidateId;
+        renderTable();
+        renderInspector();
+      }
+    });
+
+    syncFollowButton();
+
+    function updateJdButtonState() {
+      const txt = jdInput.value.trim();
+      jdStatsHint.textContent = `${txt.length} characters · ~${Math.max(0, Math.ceil(txt.length / 4))} tokens`;
+      confirmJdBtn.disabled = txt.length < 10;
+    }
+
+    jdInput.addEventListener("input", updateJdButtonState);
+
+    confirmJdBtn.addEventListener("click", () => {
+      const txt = jdInput.value.trim();
+      if (txt.length < 10) return;
+      confirmedJd = txt;
+      jdSummaryMeta.textContent = `${txt.length} characters · ~${Math.ceil(txt.length / 4)} tokens`;
+      jdSummaryPreview.textContent = txt;
+
+      jdEditorStage.classList.add("hidden");
+      jdSummaryStage.classList.remove("hidden");
+      uploadStage.classList.remove("hidden");
+    });
+
+    editJdBtn.addEventListener("click", () => {
+      jdEditorStage.classList.remove("hidden");
+      jdSummaryStage.classList.add("hidden");
+      uploadStage.classList.add("hidden");
+      jdInput.focus();
+    });
+
+    function syncSelectedFiles(fileList) {
+      selectedFiles = Array.from(fileList || []).filter((f) => f && f.name);
+      if (!selectedFiles.length) {
+        fileListHint.textContent = "No resume files selected yet.";
+        startScreenBtn.disabled = true;
+        return;
+      }
+      const names = selectedFiles.slice(0, 5).map((f) => f.name).join(", ");
+      const extra = selectedFiles.length > 5 ? ` (+${selectedFiles.length - 5} more)` : "";
+      fileListHint.textContent = `${selectedFiles.length} file(s) ready: ${names}${extra}`;
+      startScreenBtn.disabled = false;
+    }
+
+    resumeFiles.addEventListener("change", () => syncSelectedFiles(resumeFiles.files));
+
+    dropzone.addEventListener("dragover", (e) => {
+      e.preventDefault();
+      dropzone.style.borderColor = "var(--accent)";
+    });
+    dropzone.addEventListener("dragleave", () => {
+      dropzone.style.borderColor = "rgba(148, 163, 184, 0.35)";
+    });
+    dropzone.addEventListener("drop", (e) => {
+      e.preventDefault();
+      dropzone.style.borderColor = "rgba(148, 163, 184, 0.35)";
+      if (e.dataTransfer && e.dataTransfer.files && e.dataTransfer.files.length) {
+        syncSelectedFiles(e.dataTransfer.files);
+      }
+    });
+
+    function applyTelemetry(info) {
+      if (!info) return;
+      const llmSt = info.llm_status || "unknown";
+      const slotSt = info.slot_state || "unknown";
+
+      if (llmSt === "online" || llmSt === "busy") {
+        llmChip.className = "status-chip chip-live";
+        llmChip.innerHTML = `<span class="dot"></span>LLM: ${llmSt === "busy" ? "Busy" : "Online"}`;
+      } else {
+        llmChip.className = "status-chip chip-off";
+        llmChip.innerHTML = `<span class="dot"></span>LLM: ${llmSt === "offline" ? "Offline" : "Error"}`;
+      }
+
+      if (slotSt === "engaged") {
+        slotChip.className = "status-chip chip-engaged";
+        slotChip.innerHTML = `<span class="dot"></span>Slot (1): Engaged`;
+      } else if (slotSt === "free") {
+        slotChip.className = "status-chip chip-free";
+        slotChip.innerHTML = `<span class="dot"></span>Slot (1): Free`;
+      } else {
+        slotChip.className = "status-chip chip-off";
+        slotChip.innerHTML = `<span class="dot"></span>Slot (1): ${slotSt}`;
+      }
+    }
+
+    async function pollLlmStatus() {
+      try {
+        const res = await fetch("./api/llm-status", { cache: "no-store" });
+        if (!res.ok) {
+          applyTelemetry({ llm_status: "offline", slot_state: "offline" });
+          return;
+        }
+        applyTelemetry(await res.json());
+      } catch (_) {
+        applyTelemetry({ llm_status: "offline", slot_state: "offline" });
+      }
+    }
+
+    refreshLlmBtn.addEventListener("click", pollLlmStatus);
+    pollLlmStatus();
+    setInterval(pollLlmStatus, 4000);
+
+    function ensureCandidate(id, fallbackName = "", fallbackFile = "") {
+      if (!candidatesMap.has(id)) {
+        candidatesMap.set(id, {
+          candidate_id: id,
+          candidate_name: fallbackName || id,
+          filename: fallbackFile || "",
+          rank: "—",
+          phase_label: "Prefetching in BG",
+          sub_status: "Parsing, splitting blocks & deterministic scoring (non-blocking)",
+          phase_kind: "run",
+          prefetched: false,
+          completed: false,
+          in_llm_slot: false,
+          block_count: null,
+          prompt_tokens: null,
+          deterministic_score: null,
+          criteria_scores: null,
+          overall_score: null,
+          shortlisted: false,
+          strengths: [],
+          gaps: [],
+          evidence: [],
+          interview_questions: [],
+          summary_reason: "",
+          grounding_audit: null,
+          resume_url: "",
+          llm_stream: "",
+        });
+      }
+      const c = candidatesMap.get(id);
+      if (fallbackName && c.candidate_name === id) c.candidate_name = fallbackName;
+      if (fallbackFile && !c.filename) c.filename = fallbackFile;
+      return c;
+    }
+
+    function updatePipelineBanner() {
+      kpiPrefetched.textContent = `${prefetchedCount} / ${totalExpected}`;
+      const activeCand = activeSlotCandidateId ? candidatesMap.get(activeSlotCandidateId) : null;
+      const slotDesc = activeCand
+        ? `Engaged on <strong>${activeCand.candidate_name}</strong> (${(activeCand.llm_stream || "").length} chars streamed)`
+        : "Free";
+      pipelineLiveText.innerHTML = `<strong>BG Prefetch:</strong> ${prefetchedCount}/${totalExpected} scored &amp; prompt-ready · <strong>LLM Slot (1):</strong> ${slotDesc}`;
+    }
+
+    function renderTable() {
+      const list = Array.from(candidatesMap.values()).sort((a, b) => {
+        if (typeof a.rank === "number" && typeof b.rank === "number") return a.rank - b.rank;
+        if (typeof a.rank === "number") return -1;
+        if (typeof b.rank === "number") return 1;
+        if (a.completed !== b.completed) return a.completed ? -1 : 1;
+        return a.candidate_id.localeCompare(b.candidate_id);
+      });
+
+      rowsBody.innerHTML = "";
+      for (const c of list) {
+        const tr = document.createElement("tr");
+        tr.className = `row-item ${c.candidate_id === activeCandidateId ? "active" : ""}`;
+        const pillClass =
+          c.phase_kind === "ok" ? "pill-ok" :
+          c.phase_kind === "err" ? "pill-err" :
+          c.phase_kind === "slot" ? "pill-slot" :
+          c.phase_kind === "run" ? "pill-run" : "pill-wait";
+
+        const dlHtml = c.resume_url ? `<a class="dl" href="${c.resume_url}" download>Download</a>` : "—";
+        const shortHtml = c.overall_score === null
+          ? "—"
+          : c.shortlisted
+            ? `<span class="pill pill-ok">Shortlisted</span>`
+            : `<span class="pill pill-wait">Below Cutoff</span>`;
+
+        const activeTag = (!c.completed && c.in_llm_slot)
+          ? ` <span class="live-badge">● Active in LLM</span>`
+          : "";
+
+        tr.innerHTML = `
+          <td><strong>${typeof c.rank === "number" ? "#" + c.rank : c.rank}</strong></td>
+          <td><div><strong>${c.candidate_name}</strong>${activeTag}</div><div class="muted">${c.filename}</div></td>
+          <td>
+            <span class="pill ${pillClass}">${c.phase_label}</span>
+            <div class="sub-status">${c.sub_status || ""}</div>
+          </td>
+          <td>${c.deterministic_score !== null ? c.deterministic_score : "—"}</td>
+          <td><strong>${c.overall_score !== null ? c.overall_score : "—"}</strong></td>
+          <td>${shortHtml}</td>
+          <td onclick="event.stopPropagation()">${dlHtml}</td>
+        `;
+        tr.addEventListener("click", () => {
+          activeCandidateId = c.candidate_id;
+          followActiveCandidate = false;
+          syncFollowButton();
+          inspectorCard.classList.remove("hidden");
+          renderTable();
+          renderInspector();
+        });
+        rowsBody.appendChild(tr);
+      }
+      updatePipelineBanner();
+    }
+
+    function renderInspector() {
+      const c = candidatesMap.get(activeCandidateId);
+      if (!c) return;
+      inspectorCard.classList.remove("hidden");
+      inspectorTitle.textContent = `${c.candidate_name} (${c.filename})`;
+
+      const isStreamingNow = !c.completed && (c.in_llm_slot || c.candidate_id === activeSlotCandidateId);
+      inspectorLiveBadge.classList.toggle("hidden", !isStreamingNow);
+      if (isStreamingNow) {
+        inspectorLiveBadge.textContent = `● Streaming LLM (${(c.llm_stream || "").length} chars)`;
+      }
+
+      const detStr = (c.deterministic_score !== null && c.deterministic_score !== undefined) ? c.deterministic_score : "—";
+      const finStr = (c.overall_score !== null && c.overall_score !== undefined) ? c.overall_score : "—";
+      inspectorMeta.textContent = `${c.phase_label} · Det: ${detStr} · Final: ${finStr}`;
+
+      if (c.summary_reason) {
+        summaryText.textContent = c.summary_reason;
+      } else if (isStreamingNow) {
+        summaryText.textContent = `LLM Slot (1) is actively generating evaluation for ${c.candidate_name}...`;
+      } else {
+        summaryText.textContent = c.sub_status || "Waiting for rubric summary...";
+      }
+
+      liveStreamBox.textContent = c.llm_stream || (isStreamingNow
+        ? `Connected to LLM slot for ${c.candidate_name}; waiting for first token...`
+        : c.prefetched
+          ? `Background prefetch complete (${c.block_count ?? "?"} blocks, ~${c.prompt_tokens ?? "?"} prompt tokens). Prompt ready for LLM slot.`
+          : "Parsing & splitting resume in background...");
+      liveStreamBox.scrollTop = liveStreamBox.scrollHeight;
+
+      const cs = c.criteria_scores;
+      const scoresLine = cs
+        ? `Core Skills: <strong>${cs.core_skills}</strong> · Experience: <strong>${cs.experience_depth}</strong> · Impact: <strong>${cs.domain_impact}</strong>`
+        : (isStreamingNow ? "Streaming rubric criteria from LLM..." : "Rubric criteria pending...");
+      const strList = (c.strengths || []).map((x) => `<li>+ ${x}</li>`).join("");
+      const gapList = (c.gaps || []).map((x) => `<li>- ${x}</li>`).join("");
+      rubricBox.innerHTML = `
+        <div style="margin-bottom:8px;">${scoresLine}</div>
+        <div><strong>Strengths:</strong><ul>${strList || "<li>Pending</li>"}</ul></div>
+        <div><strong>Gaps:</strong><ul>${gapList || "<li>Pending</li>"}</ul></div>
+      `;
+
+      const evList = (c.evidence || []).map((x) => `<li>${x}</li>`).join("");
+      const qList = (c.interview_questions || []).map((x) => `<li>${x}</li>`).join("");
+      const audStatus = c.grounding_audit ? c.grounding_audit.status : "pending";
+      const audFlags = (c.grounding_audit && c.grounding_audit.suspicious_company_skill_pairings && c.grounding_audit.suspicious_company_skill_pairings.length)
+        ? c.grounding_audit.suspicious_company_skill_pairings.join(", ")
+        : "None";
+
+      auditBox.innerHTML = `
+        <div style="margin-bottom:8px;"><strong>Audit:</strong> ${audStatus} (Flags: ${audFlags})</div>
+        <div><strong>Evidence:</strong><ul>${evList || "<li>Pending</li>"}</ul></div>
+        <div><strong>Interview Probes:</strong><ul>${qList || "<li>Pending</li>"}</ul></div>
+      `;
+    }
+
+    function handleStreamEvent(evt) {
+      if (evt.llm_telemetry) applyTelemetry(evt.llm_telemetry);
+
+      if (evt.event === "llm_slot_state") {
+        applyTelemetry({ llm_status: evt.llm_status, slot_state: evt.slot_state });
+        if (evt.slot_state === "engaged" && evt.candidate_id) {
+          activeSlotCandidateId = evt.candidate_id;
+          const c = ensureCandidate(evt.candidate_id, evt.candidate_name);
+          c.in_llm_slot = true;
+          if (!c.completed) {
+            c.phase_label = "Piece 3: LLM Slot Engaged";
+            c.phase_kind = "slot";
+            c.sub_status = `Actively streaming rubric for ${c.candidate_name}`;
+          }
+          if (followActiveCandidate) {
+            activeCandidateId = evt.candidate_id;
+          }
+          renderTable();
+          if (activeCandidateId === c.candidate_id) renderInspector();
+        } else if (evt.candidate_id) {
+          if (activeSlotCandidateId === evt.candidate_id) activeSlotCandidateId = null;
+          const c = ensureCandidate(evt.candidate_id, evt.candidate_name);
+          c.in_llm_slot = false;
+          renderTable();
+          if (activeCandidateId === c.candidate_id) renderInspector();
+        }
+        return;
+      }
+
+      if (evt.event === "batch_started") {
+        kpiRunId.textContent = evt.run_id;
+        kpiPhase.textContent = "Prefetching + LLM Streaming";
+        totalExpected = evt.total_candidates || 0;
+        completedCount = 0;
+        prefetchedCount = 0;
+        activeSlotCandidateId = null;
+        kpiCount.textContent = `0 / ${totalExpected}`;
+        candidatesMap.clear();
+        for (const item of (evt.candidates || [])) {
+          ensureCandidate(item.candidate_id, item.candidate_name, item.filename);
+        }
+        if (!activeCandidateId && evt.candidates && evt.candidates.length) {
+          activeCandidateId = evt.candidates[0].candidate_id;
+        }
+        renderTable();
+        renderInspector();
+        return;
+      }
+
+      if (evt.event === "candidate_parsed") {
+        const c = ensureCandidate(evt.candidate_id, evt.candidate_name, evt.filename);
+        c.candidate_name = evt.candidate_name || c.candidate_name;
+        c.resume_url = evt.resume_url || "";
+        c.block_count = evt.block_count;
+        if (!c.completed && !c.in_llm_slot) {
+          c.phase_label = `Piece 1: Parsed (${evt.block_count} blocks)`;
+          c.phase_kind = "run";
+          c.sub_status = "Block-split in background · computing deterministic score";
+        }
+        renderTable();
+        if (activeCandidateId === c.candidate_id) renderInspector();
+        return;
+      }
+
+      if (evt.event === "candidate_deterministic") {
+        const c = ensureCandidate(evt.candidate_id, evt.candidate_name);
+        c.deterministic_score = evt.deterministic_score;
+        c.prompt_tokens = evt.prompt_approx_tokens;
+        if (!c.prefetched) {
+          c.prefetched = true;
+          prefetchedCount += 1;
+        }
+        if (!c.completed && !c.in_llm_slot) {
+          c.phase_label = `Piece 2: Scored (${evt.deterministic_score}) · Prompt Ready`;
+          c.phase_kind = "run";
+          c.sub_status = `Non-blocking BG done (~${evt.prompt_approx_tokens} tok) · waiting LLM slot (1)`;
+        }
+        renderTable();
+        if (activeCandidateId === c.candidate_id) renderInspector();
+        return;
+      }
+
+      if (evt.event === "candidate_llm_delta") {
+        const cid = evt.candidate_id || activeSlotCandidateId;
+        if (!cid) return;
+        const c = ensureCandidate(cid);
+        c.in_llm_slot = true;
+        if (!activeSlotCandidateId) activeSlotCandidateId = cid;
+        c.llm_stream += evt.delta || "";
+        if (!c.completed) {
+          c.phase_label = "Piece 3: Streaming LLM";
+          c.phase_kind = "slot";
+          c.sub_status = `Streaming tokens (${c.llm_stream.length} chars) in single LLM slot`;
+        }
+        if (followActiveCandidate && activeCandidateId !== cid) {
+          activeCandidateId = cid;
+          renderTable();
+        } else {
+          updatePipelineBanner();
+        }
+        if (activeCandidateId === cid) renderInspector();
+        return;
+      }
+
+      if (evt.event === "candidate_rubric_section") {
+        const cid = evt.candidate_id || activeSlotCandidateId;
+        if (!cid) return;
+        const c = ensureCandidate(cid);
+        if (evt.section === "criteria_scores") {
+          c.criteria_scores = evt.criteria_scores;
+          c.overall_score = evt.overall_score;
+          if (!c.completed) {
+            c.phase_label = `Piece 4: Scored (${evt.overall_score})`;
+            c.phase_kind = "slot";
+          }
+        } else if (evt.section === "findings_and_questions") {
+          c.strengths = evt.strengths || [];
+          c.gaps = evt.gaps || [];
+          c.evidence = evt.evidence || [];
+          c.interview_questions = evt.interview_questions || [];
+          c.summary_reason = evt.summary_reason || "";
+          if (!c.completed) {
+            c.phase_label = "Piece 4: Rubric Ready";
+            c.phase_kind = "slot";
+          }
+        }
+        renderTable();
+        if (activeCandidateId === cid) renderInspector();
+        return;
+      }
+
+      if (evt.event === "candidate_completed") {
+        const rec = evt.candidate;
+        const c = ensureCandidate(rec.candidate_id, rec.candidate_name, rec.filename);
+        const preservedStream = c.llm_stream;
+        Object.assign(c, rec);
+        if (!c.llm_stream && preservedStream) {
+          c.llm_stream = preservedStream;
+        }
+        c.completed = true;
+        c.in_llm_slot = false;
+        if (activeSlotCandidateId === rec.candidate_id) {
+          activeSlotCandidateId = null;
+        }
+        c.phase_label = `Piece 5: Done (#${rec.rank})`;
+        c.phase_kind = "ok";
+        c.sub_status = "LLM rubric & grounding audit complete";
+
+        latestLeaderboard = evt.leaderboard || [];
+        for (const item of latestLeaderboard) {
+          const row = ensureCandidate(item.candidate_id, item.candidate_name, item.filename);
+          row.rank = item.rank;
+        }
+
+        completedCount += 1;
+        kpiCount.textContent = `${completedCount} / ${totalExpected}`;
+        kpiShortlisted.textContent = String(latestLeaderboard.filter((x) => x.shortlisted).length);
+        renderTable();
+        if (activeCandidateId === c.candidate_id) renderInspector();
+        return;
+      }
+
+      if (evt.event === "candidate_error") {
+        const c = ensureCandidate(evt.candidate_id, evt.candidate_name, evt.filename);
+        c.completed = true;
+        c.in_llm_slot = false;
+        if (activeSlotCandidateId === evt.candidate_id) {
+          activeSlotCandidateId = null;
+        }
+        c.phase_label = "Error";
+        c.phase_kind = "err";
+        c.sub_status = evt.error || "Failed processing candidate.";
+        c.summary_reason = evt.error || "Failed processing candidate.";
+        completedCount += 1;
+        kpiCount.textContent = `${completedCount} / ${totalExpected}`;
+        renderTable();
+        if (activeCandidateId === c.candidate_id) renderInspector();
+        return;
+      }
+
+      if (evt.event === "batch_completed") {
+        kpiPhase.textContent = "Completed";
+        activeSlotCandidateId = null;
+        latestLeaderboard = evt.leaderboard || latestLeaderboard;
+        kpiShortlisted.textContent = String(latestLeaderboard.filter((x) => x.shortlisted).length);
+        exportCsvBtn.classList.remove("hidden");
+        exportCsvBtn.disabled = latestLeaderboard.length === 0;
+        startScreenBtn.disabled = false;
+        updatePipelineBanner();
+        renderInspector();
+      }
+    }
+
+    startScreenBtn.addEventListener("click", async () => {
+      if (!confirmedJd || !selectedFiles.length) return;
+
+      startScreenBtn.disabled = true;
+      exportCsvBtn.classList.add("hidden");
+      exportCsvBtn.disabled = true;
+      streamStage.classList.remove("hidden");
+      kpiPhase.textContent = "Starting";
+      activeCandidateId = null;
+      followActiveCandidate = true;
+      syncFollowButton();
+
+      const fd = new FormData();
+      fd.append("job_description", confirmedJd);
+      fd.append("cutoff_score", cutoffInput.value || "72");
+      for (const f of selectedFiles) {
+        fd.append("files", f, f.name);
+      }
+
+      try {
+        const resp = await fetch("./api/screen-stream", { method: "POST", body: fd });
+        if (!resp.ok) {
+          const txt = await resp.text();
+          throw new Error(txt || `HTTP ${resp.status}`);
+        }
+
+        const reader = resp.body.getReader();
+        const decoder = new TextDecoder("utf-8");
+        let buffer = "";
+
+        while (true) {
+          const { value, done } = await reader.read();
+          if (done) break;
+          buffer += decoder.decode(value, { stream: true });
+          const lines = buffer.split("\n");
+          buffer = lines.pop() || "";
+          for (const ln of lines) {
+            const trimmed = ln.trim();
+            if (!trimmed) continue;
+            handleStreamEvent(JSON.parse(trimmed));
+          }
+        }
+        if (buffer.trim()) {
+          handleStreamEvent(JSON.parse(buffer.trim()));
+        }
+      } catch (err) {
+        kpiPhase.textContent = "Error";
+        summaryText.textContent = `Stream error: ${err.message}`;
+        startScreenBtn.disabled = false;
+      }
+    });
+
+    resetFlowBtn.addEventListener("click", () => {
+      confirmedJd = "";
+      selectedFiles = [];
+      candidatesMap.clear();
+      activeCandidateId = null;
+      activeSlotCandidateId = null;
+      followActiveCandidate = true;
+      syncFollowButton();
+      latestLeaderboard = [];
+      completedCount = 0;
+      prefetchedCount = 0;
+      totalExpected = 0;
+      jdInput.value = "";
+      resumeFiles.value = "";
+      updateJdButtonState();
+      syncSelectedFiles([]);
+      streamStage.classList.add("hidden");
+      inspectorCard.classList.add("hidden");
+      uploadStage.classList.add("hidden");
+      jdSummaryStage.classList.add("hidden");
+      jdEditorStage.classList.remove("hidden");
+      exportCsvBtn.classList.add("hidden");
+      exportCsvBtn.disabled = true;
+      kpiPhase.textContent = "Idle";
+      kpiCount.textContent = "0 / 0";
+      kpiPrefetched.textContent = "0 / 0";
+      kpiShortlisted.textContent = "0";
+      kpiRunId.textContent = "—";
+      pipelineLiveText.innerHTML = "<strong>Background Prefetch:</strong> Idle · <strong>LLM Slot (1):</strong> Free";
+      rowsBody.innerHTML = "";
+    });
+
+    exportCsvBtn.addEventListener("click", () => {
+      if (!latestLeaderboard.length) return;
+      const headers = ["Rank", "Candidate", "File", "OverallScore", "DetScore", "Shortlisted", "Summary"];
+      const csvRows = [headers.join(",")];
+      for (const r of latestLeaderboard) {
+        const row = [
+          r.rank ?? "",
+          r.candidate_name ?? "",
+          r.filename ?? "",
+          r.overall_score ?? "",
+          r.deterministic_score ?? "",
+          r.shortlisted ? "Yes" : "No",
+          r.summary_reason ?? "",
+        ].map((v) => `"${String(v).replace(/"/g, '""')}"`);
+        csvRows.push(row.join(","));
+      }
+      const blob = new Blob([csvRows.join("\n")], { type: "text/csv;charset=utf-8;" });
+      const url = URL.createObjectURL(blob);
+      const a = document.createElement("a");
+      a.href = url;
+      a.download = "resume_shortlist.csv";
+      a.click();
+      URL.revokeObjectURL(url);
+    });
+  </script>
+</body>
+</html>
